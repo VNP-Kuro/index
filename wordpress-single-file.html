@@ -1,0 +1,1578 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QuanlythicongVNP - Hệ thống quản lý thi công và Kho Prompt AI</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "sans-serif"],
+              mono: ["JetBrains Mono", "monospace"]
+            }
+          }
+        }
+      }
+    </script>
+    <!-- Core React CDNs -->
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <!-- Babel standalone for in-browser JSX compiling -->
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.23.12/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;705;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+    <style>
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .animate-fadeIn {
+        animation: fadeIn 0.3s ease-out forwards;
+      }
+      /* Custom dark scrollbar for tech feel */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #09111E;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #1E2D4A;
+        border-radius: 99px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #00E5FF;
+      }
+    </style>
+  </head>
+  <body class="bg-[#030812] text-slate-200 antialiased min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel" data-presets="react">
+      /** @jsxRuntime classic */
+      /** @jsx React.createElement */
+      const { useState, useEffect, useMemo } = React;
+
+      // Safe LocalStorage Helper to avoid failure in local file schemas
+      const safeStorage = {
+        getItem(key) {
+          try {
+            return localStorage.getItem(key);
+          } catch (e) {
+            console.warn("localStorage is blocked or disabled under this browser context: ", e);
+            return null;
+          }
+        },
+        setItem(key, value) {
+          try {
+            localStorage.setItem(key, value);
+          } catch (e) {
+            console.warn("localStorage is blocked or disabled under this browser context: ", e);
+          }
+        },
+        removeItem(key) {
+          try {
+            localStorage.removeItem(key);
+          } catch (e) {
+            console.warn("localStorage is blocked or disabled under this browser context: ", e);
+          }
+        }
+      };
+
+      // ==========================================
+      // ICON UTILITY
+      // ==========================================
+      function Icon({ name, className = "w-5 h-5", ...props }) {
+        const paths = {
+          "building-2": ["M2 22h20", "M3 22V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v17", "M14 22v-4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v4", "M7 8h10", "M7 12h10", "M7 16h10"],
+          "plus": ["M5 12h14", "M12 5v14"],
+          "trash-2": ["M3 6h18", "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6", "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"],
+          "edit": ["M12 20h9", "M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"],
+          "check": ["M20 6 9 17l-5-5"],
+          "x": ["M18 6 6 18", "M6 6 18 18"],
+          "coins": ["M11 15h2a3 3 0 1 0 0-6h-3a3 3 0 1 1 0-6h2", "M12 1v22", "M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"],
+          "calendar": ["M8 2v4", "M16 2v4", "M3 10h18", "M21 6V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6c0-1.1.9-2 2-2h14a2 2 0 0 1 2 2z"],
+          "calendar-days": ["M8 2v4", "M16 2v4", "M3 10h18", "M21 6V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6c0-1.1.9-2 2-2h14a2 2 0 0 1 2 2z"],
+          "clipboard-check": ["M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2", "M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2Z", "m9 14 2 2 4-4"],
+          "sun": ["M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", "M12 2v2", "M12 20v2", "M4.93 4.93l1.41 1.41", "M17.66 17.66l1.41 1.41", "M2 12h2", "M20 12h2", "M6.34 17.66l-1.41 1.41", "M19.07 4.93l-1.41 1.41"],
+          "cloud-rain": ["M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242", "M16 14v6", "M8 14v6", "M12 16v6"],
+          "cloud": ["M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"],
+          "users": ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
+          "alert-triangle": ["m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z", "M12 9v4", "M12 17h.01"],
+          "alert-circle": ["M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z", "M12 8v4", "M12 16h.01"],
+          "check-circle-2": ["M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z", "m9 12 2 2 4-4"],
+          "clock": ["M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z", "M12 6v6l4 2"],
+          "search": ["M21 21l-4.35-4.35", "M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z"],
+          "chevron-left": ["M15 18l-6-6 6-6"],
+          "chevron-right": ["M9 18l6-6-9-6"],
+          "cpu": ["M20 16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8z", "M9 1h6", "M9 23h6", "M1 9h2", "M1 15h2", "M21 9h2", "M21 15h2", "M9 10h6v4H9z"],
+          "globe": ["M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z", "M2 12h20", "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"],
+          "key": ["m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 1.5 1.5m-1.5-1.5 1.5-1.5M17 5l2.5 2.5"],
+          "user-plus": ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M19 8v6", "M22 11h-6"],
+          "log-in": ["M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4", "M10 17l5-5-5-5", "M15 12H3"],
+          "activity": ["M22 12h-4l-3 9L9 3l-3 9H2"],
+          "server": ["M20 10H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2z", "M20 22H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2z", "M6 6h.01", "M6 18h.01"],
+          "shield": ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"],
+          "file-text": ["M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z", "M14 2v4a2 2 0 0 0 2 2h4", "M10 9H8", "M16 13H8", "M16 17H8"],
+          "trending-up": ["m22 7-8.5 8.5-5-5L2 17", "m16 7h6v6"],
+          "log-out": ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"],
+          "user-check": ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "m16 11 2 2 4-4"],
+          "user-x": ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M17 10l5 5m0-5l-5 5"],
+          "user-minus": ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M21 11h-6"],
+          "star": ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"],
+          "phone": ["M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"],
+          "mail": ["M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z", "m22 6-10 7L2 6"],
+          "award": ["M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12z", "M12 15v7l3-3 3 3v-7"],
+          "filter": ["M22 3H2l8 9.46V19l4 2v-8.54L22 3z"],
+          "refresh-cw": ["M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M16 3h5v5", "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 21H3v-5"],
+          "box": ["M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z", "M3.27 6.96 12 12.01l8.73-5.05", "M12 22.08V12"],
+          "layers": ["M12 2 2 7l10 5 10-5-10-5z", "M2 17l10 5 10-5", "M2 12l10 5 10-5"]
+        };
+        const shapePaths = paths[name] || ["M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"];
+        return (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={className}
+            {...props}
+          >
+            {shapePaths.map((dStr, idx) => (
+              <path key={idx} d={dStr} />
+            ))}
+          </svg>
+        );
+      }
+
+      // ==========================================
+      // SEED DATA DIRECTLY INLINED
+      // ==========================================
+      const INITIAL_CONG_TRINH = [
+        { id: "ct-1", ten_cong_trinh: "Tòa nhà Văn phòng VNP Tech Link" },
+        { id: "ct-2", ten_cong_trinh: "Tổ hợp Căn hộ VNP Smart City" }
+      ];
+
+      const INITIAL_HANG_MUC = [
+        { id: "hm-1-1", cong_trinh_id: "ct-1", ten_hang_muc: "Giải phóng mặt bằng & San lấp", don_gia: 45000000, ngay_bat_dau: "2026-06-01", ngay_ket_thuc: "2026-06-07", tien_do: 100 },
+        { id: "hm-1-2", cong_trinh_id: "ct-1", ten_hang_muc: "Ép cọc bê tông cốt thép dự ứng lực", don_gia: 280000000, ngay_bat_dau: "2026-06-08", ngay_ket_thuc: "2026-06-15", tien_do: 100 },
+        { id: "hm-1-3", cong_trinh_id: "ct-1", ten_hang_muc: "Thực hiện đào đất móng & đổ bê tông lót", don_gia: 125000000, ngay_bat_dau: "2026-06-16", ngay_ket_thuc: "2026-06-22", tien_do: 75 },
+        { id: "hm-1-4", cong_trinh_id: "ct-1", ten_hang_muc: "Gia công lắp dựng cốt thép & cốt pha móng", don_gia: 190000000, ngay_bat_dau: "2026-06-23", ngay_ket_thuc: "2026-06-30", tien_do: 20 },
+        { id: "hm-1-5", cong_trinh_id: "ct-1", ten_hang_muc: "Đổ bê tông móng tòa nhà chính", don_gia: 310000000, ngay_bat_dau: "2026-07-01", ngay_ket_thuc: "2026-07-08", tien_do: 0 },
+        { id: "hm-2-1", cong_trinh_id: "ct-2", ten_hang_muc: "Khoan cọc nhồi D800", don_gia: 350000000, ngay_bat_dau: "2026-06-01", ngay_ket_thuc: "2026-06-14", tien_do: 100 },
+        { id: "hm-2-2", cong_trinh_id: "ct-2", ten_hang_muc: "Thi công đài móng & giằng móng", don_gia: 240000000, ngay_bat_dau: "2026-06-15", ngay_ket_thuc: "2026-06-25", tien_do: 40 }
+      ];
+
+      const INITIAL_VAT_TU = [
+        { id: "vt-1-1", cong_trinh_id: "ct-1", ten_vat_tu: "Thép Hòa Phát phi 10-20", loai_vat_tu: "Vật tư chính", so_luong_nhap: 45, so_luong_xuat: 32, so_luong_ton: 13, don_vi_tinh: "Tấn" },
+        { id: "vt-1-2", cong_trinh_id: "ct-1", ten_vat_tu: "Xi măng Vicem PCB40", loai_vat_tu: "Vật tư chính", so_luong_nhap: 1200, so_luong_xuat: 950, so_luong_ton: 250, don_vi_tinh: "Bao" },
+        { id: "vt-1-3", cong_trinh_id: "ct-1", ten_vat_tu: "Bê tông thương phẩm Mac 300", loai_vat_tu: "Vật tư chính", so_luong_nhap: 350, so_luong_xuat: 350, so_luong_ton: 0, don_vi_tinh: "m3" },
+        { id: "vt-1-4", cong_trinh_id: "ct-1", ten_vat_tu: "Đinh đóng coffa 5-7 phân", loai_vat_tu: "Vật tư phụ", so_luong_nhap: 150, so_luong_xuat: 110, so_luong_ton: 40, don_vi_tinh: "Kg" },
+        { id: "vt-2-1", cong_trinh_id: "ct-2", ten_vat_tu: "Thép Việt Úc D12-D28", loai_vat_tu: "Vật tư chính", so_luong_nhap: 60, so_luong_xuat: 40, so_luong_ton: 20, don_vi_tinh: "Tấn" }
+      ];
+
+      const INITIAL_BAO_CAO = [
+        { id: "bc-1", cong_trinh_id: "ct-1", ngay_bao_cao: "2026-06-15", noi_dung: "Hoàn thành ép toàn bộ cọc thử và cọc đại trà trục A-B. Nghiệm thu bàn giao cốt cao độ móng cốt -2.4m.", thoi_tiet: "Nắng nóng", nhan_cong: 22, su_co: "Không có sự cố. Máy ép cọc số 2 bảo dưỡng định kỳ." },
+        { id: "bc-2", cong_trinh_id: "ct-1", ngay_bao_cao: "2026-06-16", noi_dung: "Tiến hành đào đất móng trục C-D bằng máy đào xúc gầu 0.8m3. Trung chuyển đất thừa.", thoi_tiet: "Mát mẻ", nhan_cong: 18, su_co: "Mưa rào nhẹ mốc 16:30, đã dùng máy bơm chìm thoát nước kịp thời." },
+        { id: "bc-3", cong_trinh_id: "ct-1", ngay_bao_cao: "2026-06-17", noi_dung: "Đang triển khai đổ bê tông cốt lót móng dày 100mm mác 150 trục C-D. Đạt 75% khối lượng hầm móng.", thoi_tiet: "Mát mẻ", nhan_cong: 25, su_co: "An toàn lao động đảm bảo hoàn hảo." }
+      ];
+
+      const INITIAL_PROMPT = [
+        { id: "pr-1", loai_prompt: "Hình ảnh", tieu_de: "Phối cảnh 3D Kiến trúc tòa nhà chọc trời Eco-Tech hiện đại", noi_dung_prompt: "Cinematic architectural photography of a futuristic eco-skyscraper made of steel, glass and vertical gardens, golden hour illumination, misty atmosphere, captured with 35mm lens, 8k resolution, Unreal Engine 5 render style --ar 16:9 --v 6.0", is_pinned: true },
+        { id: "pr-3", loai_prompt: "Hình ảnh", tieu_de: "Kỹ sư quản lý thiết kế giám sát thi công thực tế ảo AR", noi_dung_prompt: "Close up shot of civil engineer in safety helmet, interacting with glowing holographic architectural building designs, construction site backgrounds, twilight scenery, copper blue and neon slate color tones, unreal render --ar 16:9", is_pinned: true },
+        { id: "pr-4", loai_prompt: "Video", tieu_de: "Quay tua nhanh (Timelapse) quá trình thi công móng chung cư", noi_dung_prompt: "Dynamic hyperlapse video of a massive urban construction site, colossal crane cranes moving steel frames, day turning to night with city lights flickering, ultra realistic, fluid transition --motion 8", is_pinned: false },
+        { id: "pr-6", loai_prompt: "Tạo app", tieu_de: "Xây dựng biểu đồ Gantt kéo thả tương tác mượt mà trong React", noi_dung_prompt: "Create a high-performance interactive Gantt chart React component using Tailwind CSS and standard state. Supporting tracking timeline, task progress bar, drag endpoints, clean dark theme.", is_pinned: true }
+      ];
+
+      const INITIAL_NGUOI_DUNG = [
+        { id: "usr-1", email: "vnpphat2710@gmail.com", mat_khau: "123456", ho_ten: "Vũ Ngọc Phát", so_dien_thoai: "0825632226", vai_tro: "Quản trị viên", trang_thai: "Đã kích hoạt", ngay_dang_ky: "2026-06-01 08:30" },
+        { id: "usr-2", email: "tuan.le@vnp.vn", mat_khau: "123456", ho_ten: "Lê Minh Tuấn", so_dien_thoai: "0987654321", vai_tro: "Chỉ huy trưởng", trang_thai: "Đã kích hoạt", ngay_dang_ky: "2026-06-05 09:15" }
+      ];
+
+      // ==========================================
+      // VIEW MODULES
+      // ==========================================
+
+      // 1. AUTH PORTAL
+      function AuthPortal({ users, onRegister, onLoginSuccess }) {
+        const [isLogin, setIsLogin] = useState(true);
+        const [email, setEmail] = useState("");
+        const [password, setPassword] = useState("");
+        const [name, setName] = useState("");
+        const [phone, setPhone] = useState("");
+        const [role, setRole] = useState("Kỹ sư giám sát");
+        const [msg, setMsg] = useState({ type: "", text: "" });
+
+        const handleLoginSubmit = (e) => {
+          e.preventDefault();
+          const found = users.find(u => u.email.trim().toLowerCase() === email.trim().toLowerCase());
+          if (!found) return setMsg({ type: "error", text: "Email tài khoản không tồn tại trên hệ thống VNP." });
+          if (found.mat_khau !== password) return setMsg({ type: "error", text: "Mật khẩu giải mã chữ ký số không chính xác." });
+          if (found.trang_thai === "Bị khóa") return setMsg({ type: "error", text: "Tài khoản của bạn đã bị khóa." });
+          if (found.trang_thai === "Đang chờ duyệt") return setMsg({ type: "error", text: "Tài khoản đang chờ phê duyệt kích hoạt." });
+          
+          setMsg({ type: "success", text: "Xác thực danh tính thành công..." });
+          setTimeout(() => onLoginSuccess(found), 600);
+        };
+
+        const handleRegSubmit = (e) => {
+          e.preventDefault();
+          if (users.some(u => u.email.toLowerCase() === email.toLowerCase())) {
+            return setMsg({ type: "error", text: "Email này đã được sử dụng." });
+          }
+          onRegister({
+            email: email.trim(),
+            mat_khau: password,
+            ho_ten: name.trim(),
+            so_dien_thoai: phone.trim(),
+            vai_tro: role,
+            trang_thai: role === "Quản trị viên" ? "Đã kích hoạt" : "Đang chờ duyệt"
+          });
+          setMsg({ type: "success", text: "Đăng ký thành công! Đang chuyển hướng sang đăng nhập..." });
+          setTimeout(() => {
+            setIsLogin(true);
+            setMsg({ type: "", text: "" });
+          }, 1500);
+        };
+
+        return (
+          <div className="min-h-screen bg-[#030812] flex items-center justify-center p-4 relative overflow-hidden">
+            <div className="absolute inset-0 bg-[radial-gradient(#00E5FF_1px,transparent_1px)] [background-size:24px_24px] opacity-10"></div>
+            <div className="w-full max-w-md bg-[#0F1C30] border border-[#1E2D4A] rounded-2xl overflow-hidden shadow-2xl relative z-10 p-6 space-y-6">
+              <div className="text-center space-y-2">
+                <div className="inline-flex items-center space-x-1.5 bg-[#00E5FF]/10 px-3 py-1 rounded-full border border-[#00E5FF]/20 text-xs text-[#00E5FF] font-semibold tracking-wider font-mono">
+                  <Icon name="cpu" className="w-4 h-4" />
+                  <span>CỔNG AN NINH VNP SECURE</span>
+                </div>
+                <h1 className="text-xl font-black text-white tracking-widest uppercase">HỆ THỐNG VNP CORE</h1>
+                <p className="text-xs text-slate-400">Giám sát Thi công & Kho Prompt AI chuyên sâu</p>
+              </div>
+
+              <div className="flex border-b border-[#1E2D4A] pb-0.5">
+                <button onClick={() => { setIsLogin(true); setMsg({type:"",text:""}); }} className={`flex-1 pb-2.5 font-bold text-xs uppercase tracking-wider text-center ${isLogin ? "text-[#00E5FF] border-b-2 border-[#00E5FF]" : "text-slate-400"}`}>Đăng Nhập</button>
+                <button onClick={() => { setIsLogin(false); setMsg({type:"",text:""}); }} className={`flex-1 pb-2.5 font-bold text-xs uppercase tracking-wider text-center ${!isLogin ? "text-[#00E5FF] border-b-2 border-[#00E5FF]" : "text-slate-400"}`}>Đăng Ký</button>
+              </div>
+
+              {msg.text && (
+                <div className={`p-3 rounded-lg text-xs leading-relaxed font-mono ${msg.type === "success" ? "bg-emerald-950/40 text-emerald-300 border border-emerald-500/20" : "bg-rose-950/40 text-rose-300 border border-rose-500/20"}`}>{msg.text}</div>
+              )}
+
+              {isLogin ? (
+                <form onSubmit={handleLoginSubmit} className="space-y-4">
+                  <div className="space-y-1">
+                    <label className="block text-[10px] uppercase font-mono tracking-wider text-slate-400">Email nghiệp vụ</label>
+                    <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-[#060C16] border border-[#18263A] rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#00E5FF]" placeholder="manager@vnp.vn" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] uppercase font-mono tracking-wider text-slate-400">Mật khẩu khóa giải mã</label>
+                    <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full bg-[#060C16] border border-[#18263A] rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#00E5FF]" placeholder="Mật khẩu" />
+                  </div>
+                  <button type="submit" className="w-full py-3 bg-[#00E5FF] hover:bg-[#00D0EB] text-black font-extrabold uppercase text-xs tracking-wider rounded-xl transition duration-150 flex items-center justify-center space-x-2">
+                    <span>XÁC THỰC DANH TÍNH</span>
+                    <Icon name="chevron-right" className="w-4 h-4 text-black" />
+                  </button>
+                  <div className="bg-[#122238] border border-[#1E2D4A] p-3 rounded-xl space-y-2 mt-4 text-slate-400 text-[11px]">
+                    <span className="text-[10px] text-[#00E5FF] font-mono block font-bold">🔐 TRUY CẬP NHANH (MKT DEMO)</span>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" onClick={() => { setEmail("vnpphat2710@gmail.com"); setPassword("123456"); }} className="p-1 px-2 text-left bg-slate-900 rounded border border-slate-800 text-[10px] hover:border-[#00E5FF]">Admin (Phát)</button>
+                      <button type="button" onClick={() => { setEmail("tuan.le@vnp.vn"); setPassword("123456"); }} className="p-1 px-2 text-left bg-slate-900 rounded border border-slate-800 text-[10px] hover:border-[#00E5FF]">Chỉ Huy (Tuấn)</button>
+                    </div>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleRegSubmit} className="space-y-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <label className="block text-[9px] uppercase font-mono text-slate-400">Họ và tên *</label>
+                      <input type="text" required value={name} onChange={e => setName(e.target.value)} className="w-full bg-[#060C16] border border-[#18263A] rounded-lg px-2 py-1.5 text-xs text-white" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[9px] uppercase font-mono text-slate-400">Số điện thoại *</label>
+                      <input type="tel" required value={phone} onChange={e => setPhone(e.target.value)} className="w-full bg-[#060C16] border border-[#18263A] rounded-lg px-2 py-1.5 text-xs text-white" />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[9px] uppercase font-mono text-slate-400">Email đăng ký *</label>
+                    <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-[#060C16] border border-[#18263A] rounded-lg px-2.5 py-1.5 text-xs text-white" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[9px] uppercase font-mono text-slate-400">Vai trò phân nhiệm</label>
+                    <select value={role} onChange={e => setRole(e.target.value)} className="w-full bg-[#060C16] border border-[#18263A] rounded-lg px-2 py-1.5 text-xs text-white cursor-pointer focus:outline-none">
+                      <option value="Quản trị viên">Quản trị viên (Super Admin)</option>
+                      <option value="Chỉ huy trưởng">Chỉ huy trưởng (Quản lý dự toán)</option>
+                      <option value="Kỹ sư giám sát">Kỹ sư giám sát (Cập nhật nhật ký)</option>
+                      <option value="Kỹ sư vật tư">Kỹ sư vật tư (Nhập xuất kho bãi)</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[9px] uppercase font-mono text-slate-400">Mật khẩu số *</label>
+                    <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full bg-[#060C16] border border-[#18263A] rounded-lg px-2.5 py-1.5 text-xs text-white" />
+                  </div>
+                  <button type="submit" className="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold uppercase text-xs tracking-wider transition-all duration-150">Đăng ký an toàn</button>
+                </form>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      // 2. SIDEBAR NAVIGATION
+      function Sidebar({ activeTab, setActiveTab, currentUser, onLogout }) {
+        const menuItems = [
+          { id: "construction", label: "Quản lý thi công", icon: "layers" },
+          { id: "gantt", label: "Biểu đồ Gantt", icon: "calendar" },
+          { id: "materials", label: "Quản lý vật tư", icon: "box" },
+          { id: "reports", label: "Báo cáo ngày", icon: "clipboard-check" },
+          { id: "prompts", label: "Kho Prompt AI", icon: "cpu" },
+          { id: "users", label: "Quản lý thành viên", icon: "users" }
+        ];
+
+        return (
+          <aside className="w-72 bg-[#0C1523] border-r border-[#1E2D4A] flex flex-col justify-between h-screen fixed top-0 left-0 text-white z-20">
+            <div>
+              <div className="p-5 border-b border-[#1E2D4A] flex items-center space-x-3 bg-gradient-to-r from-[#0C1523] to-[#122238]">
+                <div className="p-2 bg-gradient-to-br from-[#00E5FF] to-[#018AA0] rounded-lg shadow-lg">
+                  <Icon name="activity" className="w-5 h-5 text-black" />
+                </div>
+                <div>
+                  <h1 className="font-extrabold text-[#00E5FF] text-base tracking-wider">QuanlythicongVNP</h1>
+                  <span className="text-[9px] text-[#00E5FF]/70 font-mono tracking-widest block">TECH SYSTEM 2026</span>
+                </div>
+              </div>
+
+              <nav className="p-3 mt-4 space-y-1">
+                {menuItems.map(item => {
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button key={item.id} onClick={() => setActiveTab(item.id)} className={`w-full flex items-center space-x-3.5 px-4 py-3 rounded-lg transition text-left relative ${isActive ? "bg-[#182C46] text-[#00E5FF] border-l-4 border-[#00E5FF]" : "text-slate-400 hover:text-white hover:bg-slate-900"}`}>
+                      <Icon name={item.icon} className={`w-4.5 h-4.5 ${isActive ? "text-[#00E5FF]" : "text-slate-500"}`} />
+                      <span className="text-xs font-bold">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            <div className="p-4 bg-[#122238] m-3 rounded-xl space-y-3 border border-[#1E2D4A]">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-8 h-8 rounded-full bg-slate-800 text-[#00E5FF] border border-[#2D4D77] flex items-center justify-center font-black font-mono text-sm uppercase">
+                  {currentUser.ho_ten.charAt(0)}
+                </div>
+                <div className="overflow-hidden flex-1 leading-tight">
+                  <span className="text-[8.5px] font-mono text-[#00E5FF] font-bold uppercase block">{currentUser.vai_tro}</span>
+                  <p className="text-xs font-bold text-white truncate">{currentUser.ho_ten}</p>
+                </div>
+              </div>
+              <button onClick={onLogout} className="w-full py-2 bg-rose-950/40 hover:bg-rose-900 border border-rose-950 hover:border-rose-800 text-rose-300 rounded-lg text-[10px] font-mono tracking-widest uppercase transition flex items-center justify-center space-x-1">
+                <Icon name="log-out" className="w-3.5 h-3.5" />
+                <span>ĐĂNG XUẤT</span>
+              </button>
+            </div>
+          </aside>
+        );
+      }
+
+      // 3. CONSTRUCTION MANAGER (PROJECTS & HANG MUC)
+      function ConstructionManager({ projects, items, selectedProjectId, setSelectedProjectId, onAddProject, onAddHangMuc, onEditHangMuc, onDeleteHangMuc }) {
+        const [showAddProject, setShowAddProject] = useState(false);
+        const [newProjName, setNewProjName] = useState("");
+        const [showAddHM, setShowAddHM] = useState(false);
+        const [hmName, setHmName] = useState("");
+        const [hmPrice, setHmPrice] = useState("");
+        const [hmStart, setHmStart] = useState("2026-06-01");
+        const [hmEnd, setHmEnd] = useState("2026-06-15");
+        const [searchTerm, setSearchTerm] = useState("");
+        const [editId, setEditId] = useState(null);
+        const [editName, setEditName] = useState("");
+        const [editPrice, setEditPrice] = useState("");
+        const [editStart, setEditStart] = useState("");
+        const [editEnd, setEditEnd] = useState("");
+        const [editProgress, setEditProgress] = useState(0);
+
+        const projectItems = items.filter(i => i.cong_trinh_id === selectedProjectId && i.ten_hang_muc.toLowerCase().includes(searchTerm.toLowerCase()));
+        const totalCost = projectItems.reduce((acc, c) => acc + c.don_gia, 0);
+        const completed = projectItems.filter(i => i.tien_do === 100).length;
+        const avg = projectItems.length ? Math.round(projectItems.reduce((acc, c) => acc + c.tien_do, 0) / projectItems.length) : 0;
+
+        const formatCurrency = (val) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+
+        const submitAddProject = (e) => {
+          e.preventDefault();
+          if (!newProjName.trim()) return;
+          onAddProject(newProjName.trim());
+          setNewProjName("");
+          setShowAddProject(false);
+        };
+
+        const submitAddHM = (e) => {
+          e.preventDefault();
+          if (!hmName.trim()) return;
+          onAddHangMuc({
+            cong_trinh_id: selectedProjectId,
+            ten_hang_muc: hmName,
+            don_gia: Number(hmPrice) || 0,
+            ngay_bat_dau: hmStart,
+            ngay_ket_thuc: hmEnd,
+            tien_do: 0
+          });
+          setHmName(""); setHmPrice(""); setShowAddHM(false);
+        };
+
+        const startEdit = (item) => {
+          setEditId(item.id);
+          setEditName(item.ten_hang_muc);
+          setEditPrice(item.don_gia);
+          setEditStart(item.ngay_bat_dau);
+          setEditEnd(item.ngay_ket_thuc);
+          setEditProgress(item.tien_do);
+        };
+
+        const saveEdit = (id) => {
+          onEditHangMuc({
+            id,
+            cong_trinh_id: selectedProjectId,
+            ten_hang_muc: editName,
+            don_gia: Number(editPrice) || 0,
+            ngay_bat_dau: editStart,
+            ngay_ket_thuc: editEnd,
+            tien_do: Number(editProgress)
+          });
+          setEditId(null);
+        };
+
+        return (
+          <div className="space-y-5 animate-fadeIn">
+            {/* Top selectors toolbar */}
+            <div className="bg-[#122238] border border-[#1E2D4A] p-5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <Icon name="building-2" className="w-5 h-5 text-[#00E5FF]" />
+                <select value={selectedProjectId} onChange={e => setSelectedProjectId(e.target.value)} className="bg-[#1A2E44] border border-[#294263] text-white font-bold p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#00E5FF] cursor-pointer min-w-[240px]">
+                  {projects.map(p => <option key={p.id} value={p.id}>{p.ten_cong_trinh}</option>)}
+                </select>
+                <button onClick={() => setShowAddProject(!showAddProject)} className="border border-dashed border-[#00E5FF] hover:bg-[#00e5ff11] text-[#00E5FF] font-medium text-xs px-3 py-2 rounded-xl transition flex items-center space-x-1">
+                  <Icon name="plus" className="w-4 h-4" />
+                  <span>Thêm công trình</span>
+                </button>
+              </div>
+
+              {showAddProject && (
+                <form onSubmit={submitAddProject} className="flex-1 max-w-sm flex space-x-2 animate-fadeIn">
+                  <input type="text" required placeholder="Nhập tên dự án..." value={newProjName} onChange={e => setNewProjName(e.target.value)} className="flex-1 bg-[#1A2E44] border border-[#294263] rounded-lg px-3 py-1.5 text-xs text-white" />
+                  <button type="submit" className="bg-[#00E5FF] hover:bg-[#00b2c7] text-black font-semibold text-xs px-3 py-1.5 rounded-lg">Lưu</button>
+                </form>
+              )}
+            </div>
+
+            {/* Metrics cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="bg-[#122238] border border-[#1E2D4A] p-4.5 rounded-xl">
+                <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400">Giá trị hợp đồng</span>
+                <p className="text-lg font-bold text-white mt-1">{formatCurrency(totalCost)}</p>
+                <p className="text-[10px] text-[#00E5FF] mt-1.5">Tồng cộng {projectItems.length} hạng mục</p>
+              </div>
+              <div className="bg-[#122238] border border-[#1E2D4A] p-4.5 rounded-xl">
+                <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400">Tiến độ trung bình</span>
+                <p className="text-xl font-extrabold text-emerald-400 mt-1">{avg}%</p>
+                <div className="w-full bg-slate-800 h-1.5 rounded-full mt-2.5 overflow-hidden">
+                  <div className="bg-[#00E5FF] h-full" style={{ width: `${avg}%` }}></div>
+                </div>
+              </div>
+              <div className="bg-[#122238] border border-[#1E2D4A] p-4.5 rounded-xl">
+                <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400">Hạng mục hoàn thành</span>
+                <p className="text-xl font-extrabold text-white mt-1">{completed} <span className="text-xs text-slate-500 font-normal">/{projectItems.length} xong</span></p>
+                <p className="text-[10px] text-slate-400 mt-2">Duy trì bám sát tiến trình Gantt</p>
+              </div>
+            </div>
+
+            {/* List and CRUD */}
+            <div className="bg-[#122238] border border-[#1E2D4A] rounded-xl overflow-hidden shadow-xl">
+              <div className="p-4 border-b border-[#1E2D4A] flex flex-col sm:flex-row justify-between gap-3 bg-[#13243C]">
+                <div className="relative max-w-xs flex-1">
+                  <Icon name="search" className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
+                  <input type="text" placeholder="Tìm hạng mục..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full bg-[#182B42] border border-[#263D5A] pl-9 pr-4 py-1.5 rounded-xl text-xs text-white" />
+                </div>
+                <button onClick={() => setShowAddHM(!showAddHM)} className="bg-[#00E5FF] hover:bg-[#00b2c7] text-black font-semibold text-xs px-3.5 py-1.5 rounded-xl flex items-center space-x-1">
+                  <Icon name="plus" className="w-4 h-4 text-black" />
+                  <span>Khai báo hạng mục</span>
+                </button>
+              </div>
+
+              {showAddHM && (
+                <form onSubmit={submitAddHM} className="p-5 border-b border-[#1E2D4A] bg-[#162A43] grid grid-cols-1 sm:grid-cols-4 gap-3 text-white">
+                  <div>
+                    <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">Tên hạng mục</label>
+                    <input type="text" required placeholder="Đổ bê tông tầng hầm" value={hmName} onChange={e => setHmName(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-2.5 py-1.5 text-xs text-white" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">Đơn giá dự toán (VND)</label>
+                    <input type="number" placeholder="25000000" value={hmPrice} onChange={e => setHmPrice(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-2.5 py-1.5 text-xs text-white" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">Ngày bắt đầu</label>
+                    <input type="date" value={hmStart} onChange={e => setHmStart(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-2.5 py-1.5 text-xs text-white" />
+                  </div>
+                  <div className="flex items-end space-x-2">
+                    <div className="flex-1">
+                      <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">Ngày kết thúc</label>
+                      <input type="date" value={hmEnd} onChange={e => setHmEnd(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-2.5 py-1.5 text-xs text-white" />
+                    </div>
+                    <button type="submit" className="bg-[#00E5FF] text-black font-bold text-xs p-2.5 rounded h-[34px] hover:bg-[#00D0EB]">Thêm</button>
+                  </div>
+                </form>
+              )}
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[700px]">
+                  <thead>
+                    <tr className="bg-[#0D1929] border-b border-[#1E2D4A] text-slate-400 text-[10.5px] font-mono tracking-wider uppercase">
+                      <th className="p-3 pl-5">Tên hạng mục thi công</th>
+                      <th className="p-3">Đơn Giá</th>
+                      <th className="p-3">Mốc Thời Gian</th>
+                      <th className="p-3 w-1/4">Tiến Độ</th>
+                      <th className="p-3 text-right pr-5">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1E2D4A]/50 text-xs">
+                    {projectItems.map(item => {
+                      const isEditing = editId === item.id;
+                      return (
+                        <tr key={item.id} className="hover:bg-slate-900/30">
+                          <td className="p-3 pl-5">
+                            {isEditing ? (
+                              <input type="text" value={editName} onChange={e => setEditName(e.target.value)} className="bg-[#1F3654] border border-[#2B4970] p-1.5 rounded text-xs text-white w-full" />
+                            ) : (
+                              <span className="font-semibold text-white">{item.ten_hang_muc}</span>
+                            )}
+                          </td>
+                          <td className="p-3 font-mono text-[#00E5FF]">
+                            {isEditing ? (
+                              <input type="number" value={editPrice} onChange={e => setEditPrice(e.target.value)} className="bg-[#1F3654] border border-[#2B4970] p-1 rounded text-xs text-[#00E5FF] w-32" />
+                            ) : (
+                              formatCurrency(item.don_gia)
+                            )}
+                          </td>
+                          <td className="p-3 text-slate-300 font-mono">
+                            {isEditing ? (
+                              <div className="flex space-x-1.5">
+                                <input type="date" value={editStart} onChange={e => setEditStart(e.target.value)} className="bg-[#1F3654] border border-[#2B4970] p-1 text-[11px] rounded text-white" />
+                                <span className="text-slate-500">➔</span>
+                                <input type="date" value={editEnd} onChange={e => setEditEnd(e.target.value)} className="bg-[#1F3654] border border-[#2B4970] p-1 text-[11px] rounded text-white" />
+                              </div>
+                            ) : (
+                              <span>{item.ngay_bat_dau} ➔ {item.ngay_ket_thuc}</span>
+                            )}
+                          </td>
+                          <td className="p-3">
+                            {isEditing ? (
+                              <div className="flex items-center space-x-2">
+                                <span className="font-mono text-emerald-400 font-bold">{editProgress}%</span>
+                                <input type="range" min="0" max="100" step="5" value={editProgress} onChange={e => setEditProgress(Number(e.target.value))} className="accent-[#00E5FF] w-full" />
+                              </div>
+                            ) : (
+                              <div className="space-y-1">
+                                <div className="flex justify-between font-mono text-[10px]">
+                                  <span className="text-[#00E5FF]">{item.tien_do === 100 ? "✓ Hoàn thành" : "Đang thi công"}</span>
+                                  <span className="text-slate-200">{item.tien_do}%</span>
+                                </div>
+                                <div className="w-full bg-[#182B42] h-1.5 rounded-full overflow-hidden">
+                                  <div className="bg-gradient-to-r from-[#00E5FF] to-teal-400 h-full" style={{ width: `${item.tien_do}%` }}></div>
+                                </div>
+                              </div>
+                            )}
+                          </td>
+                          <td className="p-3 text-right pr-5">
+                            {isEditing ? (
+                              <div className="flex items-center justify-end space-x-1">
+                                <button onClick={() => saveEdit(item.id)} className="p-1 px-1.5 bg-emerald-950 text-emerald-400 border border-emerald-500/20 rounded hover:bg-emerald-900 font-bold">Lưu</button>
+                                <button onClick={() => setEditId(null)} className="p-1 px-1.5 bg-slate-800 text-slate-300 border border-slate-750 rounded hover:bg-slate-700">Hủy</button>
+                              </div>
+                            ) : (
+                              <div className="flex items-center justify-end space-x-1.5">
+                                <button onClick={() => startEdit(item)} className="p-1 text-slate-400 hover:text-[#00E5FF]" title="Sửa"><Icon name="edit" className="w-4 h-4" /></button>
+                                <button onClick={() => { if(confirm(`Có chắc xóa "${item.ten_hang_muc}"?`)) onDeleteHangMuc(item.id); }} className="p-1 text-slate-400 hover:text-rose-400" title="Xóa"><Icon name="trash-2" className="w-4 h-4" /></button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // 4. GANTT CHART
+      function GanttChart({ items, selectedProjectId, onEditHangMuc }) {
+        const [view, setView] = useState("weeks");
+        const [activeId, setActiveId] = useState(null);
+
+        const projectItems = useMemo(() => items.filter(i => i.cong_trinh_id === selectedProjectId), [items, selectedProjectId]);
+
+        // Static bounding dates for 2026-06-01 to 2026-07-31 to keep math fast and easy
+        const startBound = new Date("2026-06-01");
+        const endBound = new Date("2026-07-28");
+        const totalDays = 58;
+
+        const formatDateString = (d) => d.toISOString().split("T")[0];
+        const daysDiff = (s, e) => Math.ceil((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24));
+
+        const columns = useMemo(() => {
+          const arr = [];
+          const temp = new Date(startBound);
+          if (view === "days") {
+            for (let i = 0; i < totalDays; i += 2) {
+              arr.push({ label: `${temp.getDate()}/${temp.getMonth() + 1}`, raw: new Date(temp) });
+              temp.setDate(temp.getDate() + 2);
+            }
+          } else {
+            for (let i = 0; i < totalDays; i += 7) {
+              arr.push({ label: `T. ${temp.getDate()}/${temp.getMonth() + 1}`, raw: new Date(temp) });
+              temp.setDate(temp.getDate() + 7);
+            }
+          }
+          return arr;
+        }, [view]);
+
+        const getBounds = (itemStartStr, itemEndStr) => {
+          const itemStart = new Date(itemStartStr);
+          const itemEnd = new Date(itemEndStr);
+          let offsetDays = daysDiff(startBound, itemStart);
+          let durationDays = daysDiff(itemStart, itemEnd) + 1;
+          if (offsetDays < 0) { offsetDays = 0; }
+          const leftPercent = (offsetDays / totalDays) * 100;
+          const widthPercent = (durationDays / totalDays) * 100;
+          return {
+            left: `${Math.min(100, Math.max(0, leftPercent))}%`,
+            width: `${Math.min(100 - leftPercent, Math.max(3, widthPercent))}%`,
+            days: durationDays
+          };
+        };
+
+        const shiftTask = (item, days) => {
+          const s = new Date(item.ngay_bat_dau);
+          const e = new Date(item.ngay_ket_thuc);
+          s.setDate(s.getDate() + days);
+          e.setDate(e.getDate() + days);
+          onEditHangMuc({ ...item, ngay_bat_dau: formatDateString(s), ngay_ket_thuc: formatDateString(e) });
+        };
+
+        const stretchTask = (item, days) => {
+          const e = new Date(item.ngay_ket_thuc);
+          e.setDate(e.getDate() + days);
+          if (e < new Date(item.ngay_bat_dau)) return;
+          onEditHangMuc({ ...item, ngay_ket_thuc: formatDateString(e) });
+        };
+
+        const changeProgress = (item, amt) => {
+          onEditHangMuc({ ...item, tien_do: Math.min(100, Math.max(0, item.tien_do + amt)) });
+        };
+
+        return (
+          <div className="space-y-4 animate-fadeIn">
+            <div className="bg-[#122238] border border-[#1E2D4A] p-5 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div>
+                <h2 className="text-base font-extrabold text-[#00E5FF] flex items-center space-x-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#00E5FF] animate-pulse"></span>
+                  <span>BIỂU ĐỒ GANTT TIẾN ĐỘ THỜI GIAN THỰC</span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">Chọn một dòng hạng mục bên dưới để kích hoạt thanh hiệu chỉnh lịch nhanh.</p>
+              </div>
+
+              <div className="flex space-x-2 bg-slate-900 p-1 rounded-xl">
+                <button onClick={() => setView("weeks")} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${view === "weeks" ? "bg-[#00E5FF] text-black" : "text-slate-400 hover:text-white"}`}>Nhìn Tuần</button>
+                <button onClick={() => setView("days")} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${view === "days" ? "bg-[#00E5FF] text-black" : "text-slate-400 hover:text-white"}`}>Nhìn Ngày</button>
+              </div>
+            </div>
+
+            {projectItems.length === 0 ? (
+              <div className="p-12 text-center text-slate-400 bg-[#122238] border border-[#1E2D4A] rounded-xl font-mono">Chưa có hạng mục tạo lập nào trên dự án này. Hãy quay lại mục tạo.</div>
+            ) : (
+              <div className="bg-[#122238] border border-[#1E2D4A] p-5 rounded-2xl shadow-xl space-y-5">
+                
+                {/* Active gantt adjustment drawer */}
+                {activeId && (() => {
+                  const target = projectItems.find(i => i.id === activeId);
+                  if (!target) return null;
+                  return (
+                    <div className="p-4 bg-[#182C46] rounded-xl border border-[#00E5FF]/40 text-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-white">
+                      <div>
+                        <p className="font-bold text-[#00E5FF] font-mono text-[11px] uppercase">Điều hành nhanh:</p>
+                        <p className="font-semibold text-sm">{target.ten_hang_muc}</p>
+                        <p className="text-slate-400 font-mono text-[10.5px]">Lịch: {target.ngay_bat_dau} ➔ {target.ngay_ket_thuc}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2.5">
+                        <div className="space-y-1">
+                          <span className="block text-[8.5px] font-mono text-slate-400">Dịch chuyển</span>
+                          <div className="flex space-x-1">
+                            <button onClick={() => shiftTask(target, -1)} className="px-2 py-1 bg-slate-800 text-slate-200 rounded hover:bg-slate-700 font-mono">-1d</button>
+                            <button onClick={() => shiftTask(target, 1)} className="px-2 py-1 bg-slate-800 text-slate-200 rounded hover:bg-slate-700 font-mono">+1d</button>
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <span className="block text-[8.5px] font-mono text-slate-400">Thời hạn</span>
+                          <div className="flex space-x-1">
+                            <button onClick={() => stretchTask(target, -1)} className="px-2 py-1 bg-slate-800 text-slate-200 rounded hover:bg-slate-700 font-bold">Rút ngắn</button>
+                            <button onClick={() => stretchTask(target, 1)} className="px-2 py-1 bg-slate-800 text-slate-200 rounded hover:bg-slate-700 font-bold">Gia hạn</button>
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <span className="block text-[8.5px] font-mono text-slate-400">Thay tiến độ</span>
+                          <div className="flex space-x-1">
+                            <button onClick={() => changeProgress(target, -10)} className="px-1.5 py-1 bg-slate-800 text-slate-200 rounded hover:bg-slate-700 font-mono">-10%</button>
+                            <button onClick={() => changeProgress(target, 10)} className="px-1.5 py-1 bg-slate-800 text-slate-200 rounded hover:bg-slate-700 font-mono">+10%</button>
+                            <button onClick={() => onEditHangMuc({...target, tien_do: 100})} className="px-2.5 py-1 bg-emerald-900 border border-emerald-600 text-emerald-300 rounded font-bold">Done</button>
+                          </div>
+                        </div>
+                        <button onClick={() => setActiveId(null)} className="ml-1 text-slate-400 hover:text-white font-extrabold p-1 text-sm">✕</button>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Gantt Timeline scale */}
+                <div className="overflow-x-auto">
+                  <div className="min-w-[800px] relative">
+                    <div className="grid grid-cols-12 border-b border-[#203450] pb-2 text-center text-[10.5px] font-mono font-bold text-slate-400 uppercase select-none">
+                      <div className="col-span-3 text-left text-[#00E5FF]">Hạng mục & Tiến trình</div>
+                      <div className="col-span-9 flex justify-between">
+                        {columns.map((c, idx) => (
+                          <div key={idx} className="flex-1 min-w-0 text-center text-slate-300">
+                            <span>{c.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 space-y-3">
+                      {projectItems.map(item => {
+                        const { left, width, days } = getBounds(item.ngay_bat_dau, item.ngay_ket_thuc);
+                        const isDone = item.tien_do === 100;
+                        const isS = activeId === item.id;
+                        return (
+                          <div key={item.id} onClick={() => setActiveId(item.id)} className={`grid grid-cols-12 items-center py-2 rounded-lg cursor-pointer transition ${isS ? "bg-[#182C46]/65 border-l-4 border-[#00E5FF]" : "hover:bg-slate-900/10"}`}>
+                            <div className="col-span-3 pr-2">
+                              <p className="font-semibold text-xs leading-tight truncate text-white" title={item.ten_hang_muc}>{item.ten_hang_muc}</p>
+                              <span className="text-[10px] font-mono text-[#00E5FF]">{item.tien_do}% • {days} ngày</span>
+                            </div>
+                            <div className="col-span-9 relative h-8 flex items-center bg-[#0C1523]/50 rounded border border-slate-900">
+                              <div className={`absolute h-5 rounded border text-[9px] font-mono font-bold px-1.5 flex items-center justify-between select-none ${isDone ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-400" : "bg-[#10345E] border-[#00E5FF]/40 text-[#00E5FF]"}`} style={{ left, width }}>
+                                <span className="truncate">{item.tien_do}%</span>
+                                <span>{days}d</span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-[#0C1523]/50 border border-slate-900 p-3 rounded-lg text-[11px] text-slate-400">
+                  ⚡ <strong>Gợi ý:</strong> Biểu đồ Gantt tự động tịnh tiến ngày được liên kết đồng bộ với mảng tiến độ chính. Hãy click vào bất kỳ hàng nào để chỉnh thời hạn mốc nhanh hơn.
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      // 5. MATERIALS MANAGER (WAREHOUSE)
+      function MaterialsManager({ materials, selectedProjectId, onAddMaterial, onEditMaterial, onDeleteMaterial }) {
+        const [showAdd, setShowAdd] = useState(false);
+        const [name, setName] = useState("");
+        const [type, setType] = useState("Vật tư chính");
+        const [unit, setUnit] = useState("Kg");
+        const [qty, setQty] = useState("");
+        const [search, setSearch] = useState("");
+        const [transId, setTransId] = useState(null);
+        const [transType, setTransType] = useState("import");
+        const [transQty, setTransQty] = useState("");
+
+        const filtered = materials.filter(m => m.cong_trinh_id === selectedProjectId && m.ten_vat_tu.toLowerCase().includes(search.toLowerCase()));
+
+        const handleAddSubmit = (e) => {
+          e.preventDefault();
+          if (!name.trim()) return;
+          onAddMaterial({
+            cong_trinh_id: selectedProjectId,
+            ten_vat_tu: name.trim(),
+            loai_vat_tu: type,
+            so_luong_nhap: Number(qty) || 0,
+            so_luong_xuat: 0,
+            don_vi_tinh: unit
+          });
+          setName(""); setQty(""); setShowAdd(false);
+        };
+
+        const executeTrans = (item) => {
+          const qtyVal = Number(transQty);
+          if (!qtyVal || qtyVal <= 0) return;
+          let tempIn = item.so_luong_nhap;
+          let tempOut = item.so_luong_xuat;
+          if (transType === "import") {
+            tempIn += qtyVal;
+          } else {
+            if (item.so_luong_ton < qtyVal) {
+              alert("Số dư tồn kho kỹ trị không đủ để xuất!");
+              return;
+            }
+            tempOut += qtyVal;
+          }
+          onEditMaterial({
+            ...item,
+            so_luong_nhap: tempIn,
+            so_luong_xuat: tempOut,
+            so_luong_ton: tempIn - tempOut
+          });
+          setTransId(null); setTransQty("");
+        };
+
+        return (
+          <div className="space-y-4 animate-fadeIn">
+            <div className="bg-[#122238] border border-[#1E2D4A] p-4.5 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div className="relative max-w-xs w-full">
+                <Icon name="search" className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
+                <input type="text" placeholder="Tìm kiếm vật tư..." value={search} onChange={e => setSearch(e.target.value)} className="w-full bg-[#182B42] border border-[#263D5A] pl-9 pr-4 py-1.5 rounded-xl text-xs text-white" />
+              </div>
+              <button onClick={() => setShowAdd(!showAdd)} className="bg-[#00E5FF] hover:bg-[#00b2c7] text-black font-semibold text-xs px-3.5 py-1.5 rounded-xl flex items-center space-x-1">
+                <Icon name="plus" className="w-4 h-4 text-black" />
+                <span>Khai báo vật tư mới</span>
+              </button>
+            </div>
+
+            {showAdd && (
+              <form onSubmit={handleAddSubmit} className="p-5 bg-[#162A43] rounded-2xl grid grid-cols-1 sm:grid-cols-4 gap-3 text-white border border-[#1E2D4A] animate-fadeIn">
+                <div>
+                  <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">Tên vật tư</label>
+                  <input type="text" required placeholder="Xi măng Hoàng Thạch" value={name} onChange={e => setName(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-2.5 py-1.5 text-xs text-white focus:outline-none" />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">Nhóm</label>
+                  <select value={type} onChange={e => setType(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-2.5 py-1.5 text-xs text-white">
+                    <option value="Vật tư chính">Vật tư chính</option>
+                    <option value="Vật tư phụ">Vật tư phụ</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">Đơn vị</label>
+                  <select value={unit} onChange={e => setUnit(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-2.5 py-1.5 text-xs text-white">
+                    <option value="Tấn">Tấn</option>
+                    <option value="m3">m3</option>
+                    <option value="Bao">Bao</option>
+                    <option value="Kg">Kg</option>
+                  </select>
+                </div>
+                <div className="flex items-end space-x-2">
+                  <div className="flex-1">
+                    <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">Sl Nhập mới</label>
+                    <input type="number" required placeholder="100" value={qty} onChange={e => setQty(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-2.5 py-1.5 text-xs text-white" />
+                  </div>
+                  <button type="submit" className="bg-[#00E5FF] text-black font-extrabold text-xs px-4 py-2.5 rounded hover:bg-[#00D0EB]">Lưu</button>
+                </div>
+              </form>
+            )}
+
+            <div className="bg-[#122238] border border-[#1E2D4A] rounded-2xl overflow-hidden shadow-2xl">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[700px]">
+                  <thead>
+                    <tr className="bg-[#0C1523] border-b border-[#1E2D4A] text-slate-400 text-[10.5px] font-mono tracking-wider uppercase">
+                      <th className="p-3 pl-5">Tên nguyên vật liệu</th>
+                      <th className="p-3">Khối phân loại</th>
+                      <th className="p-3 text-center">ĐVT</th>
+                      <th className="p-3 text-center text-emerald-400">Đã nhập</th>
+                      <th className="p-3 text-center text-rose-400">Đã xuất</th>
+                      <th className="p-3 text-center text-[#00E5FF]">Tồn kho hiện hữu</th>
+                      <th className="p-3 text-right pr-5">Hành động giao dịch</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1E2D4A]/40 text-xs">
+                    {filtered.map(item => {
+                      const isLow = item.so_luong_ton <= 30;
+                      return (
+                        <tr key={item.id} className="hover:bg-slate-900/20">
+                          <td className="p-3 pl-5">
+                            <span className="font-semibold text-white block">{item.ten_vat_tu}</span>
+                            <span className="text-[9px] font-mono text-slate-500">ID: {item.id}</span>
+                          </td>
+                          <td className="p-3">
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${item.loai_vat_tu === "Vật tư chính" ? "bg-blue-950/60 text-blue-400" : "bg-teal-950/60 text-[#00E5FF]"}`}>{item.loai_vat_tu}</span>
+                          </td>
+                          <td className="p-3 text-center font-mono text-slate-400">{item.don_vi_tinh}</td>
+                          <td className="p-3 text-center font-mono font-medium text-emerald-400">{item.so_luong_nhap}</td>
+                          <td className="p-3 text-center font-mono font-medium text-rose-450">{item.so_luong_xuat}</td>
+                          <td className="p-3 text-center font-mono font-black">
+                            <span className={isLow ? "text-rose-500" : "text-[#00E5FF]"}>{item.so_luong_ton}</span>
+                          </td>
+                          <td className="p-3 text-right pr-5 whitespace-nowrap">
+                            {transId === item.id ? (
+                              <div className="inline-flex items-center space-x-1 bg-slate-900 p-1.5 rounded animate-fadeIn border border-[#00E5FF]/30">
+                                <select value={transType} onChange={e => setTransType(e.target.value)} className="bg-slate-800 text-[10px] p-1 text-white focus:outline-none">
+                                  <option value="import">Nhập (+)</option>
+                                  <option value="export">Xuất (-)</option>
+                                </select>
+                                <input type="number" required placeholder="Sl" value={transQty} onChange={e => setTransQty(e.target.value)} className="w-12 bg-slate-800 text-[10.5px] p-1 rounded font-mono text-center text-white" />
+                                <button type="button" onClick={() => executeTrans(item)} className="p-1 px-1.5 rounded bg-[#00E5FF] text-black font-bold text-[10px]">Ghi</button>
+                                <button type="button" onClick={() => setTransId(null)} className="p-1 text-xs text-slate-400 hover:text-white">✕</button>
+                              </div>
+                            ) : (
+                              <div className="inline-flex space-x-1.5">
+                                <button onClick={() => { setTransId(item.id); setTransType("import"); }} className="p-1 px-2 rounded bg-emerald-950 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-900 font-bold text-[11px] transition">± Giao dịch</button>
+                                <button onClick={() => { if(confirm("Xóa khai báo vật tư?")) onDeleteMaterial(item.id); }} className="p-1 text-slate-500 hover:text-rose-400"><Icon name="trash-2" className="w-4.5 h-4.5" /></button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // 6. DAILY LOGS (NHẬT KÝ THI CÔNG)
+      function DailyLogs({ reports, selectedProjectId, onAddReport, onEditReport, onDeleteReport }) {
+        const [selDate, setSelDate] = useState("2026-06-17");
+        const [content, setContent] = useState("");
+        const [weather, setWeather] = useState("Mát mẻ");
+        const [manpower, setManpower] = useState(25);
+        const [incident, setIncident] = useState("An toàn đảm bảo hoàn hảo.");
+
+        const activeReport = reports.find(r => r.cong_trinh_id === selectedProjectId && r.ngay_bao_cao === selDate);
+
+        useEffect(() => {
+          if (activeReport) {
+            setContent(activeReport.noi_dung);
+            setWeather(activeReport.thoi_tiet);
+            setManpower(activeReport.nhan_cong);
+            setIncident(activeReport.su_co);
+          } else {
+            setContent("");
+            setWeather("Mát mẻ");
+            setManpower(20);
+            setIncident("Không có sự cố.");
+          }
+        }, [selDate, activeReport]);
+
+        const submitReport = (e) => {
+          e.preventDefault();
+          if (!content.trim()) return;
+          if (activeReport) {
+            onEditReport({
+              ...activeReport,
+              noi_dung: content.trim(),
+              thoi_tiet: weather,
+              nhan_cong: Number(manpower) || 0,
+              su_co: incident.trim()
+            });
+            alert("Đã cập nhật nhật ký thành công.");
+          } else {
+            onAddReport({
+              cong_trinh_id: selectedProjectId,
+              ngay_bao_cao: selDate,
+              noi_dung: content.trim(),
+              thoi_tiet: weather,
+              nhan_cong: Number(manpower) || 0,
+              su_co: incident.trim()
+            });
+            alert("Đã ghi thành công nhật ký ngày mới.");
+          }
+        };
+
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-fadeIn">
+            {/* Left selector */}
+            <div className="lg:col-span-7 bg-[#122238] border border-[#1E2D4A] rounded-2xl p-5 shadow-xl flex flex-col justify-between h-full">
+              <div className="space-y-4">
+                <div className="flex justify-between items-center pb-3 border-b border-[#1E2D4A]">
+                  <h3 className="font-extrabold text-white text-sm">Lập Lịch Kiểm Soát Nhật Ký</h3>
+                  <span className="text-[10px] font-mono text-[#00E5FF] bg-[#00E5FF]/10 px-2.5 py-1 rounded">HỆ THỐNG VNP AUTO-TRACK</span>
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase font-mono tracking-wider text-slate-400 mb-1.5">Chọn mốc ngày ghi nhật ký</label>
+                  <input type="date" value={selDate} onChange={e => setSelDate(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] p-2.5 rounded-xl text-xs text-[#00E5FF] focus:outline-none focus:border-[#00E5FF] font-mono font-bold" />
+                </div>
+
+                <div className="bg-[#0C1523]/50 p-4 rounded-xl border border-slate-900 space-y-2.5">
+                  <span className="text-[10px] uppercase font-mono font-bold text-slate-400 block pb-1 border-b border-slate-800">Lịch sử ngày gần nhất có báo cáo:</span>
+                  <div className="space-y-1.5">
+                    {reports.filter(r => r.cong_trinh_id === selectedProjectId).slice(-3).map(r => (
+                      <button key={r.id} onClick={() => setSelDate(r.ngay_bao_cao)} className="w-full text-left flex justify-between items-center text-xs text-slate-350 hover:text-white p-1 hover:bg-slate-900/40 rounded transition">
+                        <span className="font-mono text-[#00E5FF]">{r.ngay_bao_cao}</span>
+                        <span className="truncate max-w-[200px] text-slate-400">{r.noi_dung}</span>
+                        <span className="text-[10px] bg-emerald-900/60 text-emerald-400 px-1.5 py-0.5 rounded">✓ Có Sổ</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-slate-800/60 text-[11px] text-slate-400 leading-relaxed">
+                📌 Lưu ý pháp lý: Nhật ký ghi nhận trực địa công trình là văn bản pháp lý làm căn cứ giải ngân biên bản nghiệm thu. Lập chỉ huy trưởng kiểm soát thông số.
+              </div>
+            </div>
+
+            {/* Right Form Editor */}
+            <form onSubmit={submitReport} className="lg:col-span-15 bg-[#122238] border border-[#1E2D4A] rounded-2xl p-5 shadow-xl space-y-4 lg:col-span-5 text-white">
+              <div className="pb-3 border-b border-[#1E2D4A] flex justify-between">
+                <div>
+                  <span className="text-[10px] font-mono text-[#00E5FF] text-[10px] tracking-wider uppercase">Chi tiết biểu báo</span>
+                  <h4 className="font-bold text-xs text-white">Bảng ngày {selDate.split("-").reverse().join("/")}</h4>
+                </div>
+                {activeReport && (
+                  <button type="button" onClick={() => { if(confirm("Xóa nhật báo này?")) onDeleteReport(activeReport.id); }} className="p-1 text-slate-455 hover:text-rose-423"><Icon name="trash-2" className="w-4 h-4" /></button>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[10px] uppercase font-mono text-slate-400">Thời tiết thực địa</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {["Nắng nóng", "Mát mẻ", "Mưa bão"].map(opt => (
+                    <button key={opt} type="button" onClick={() => setWeather(opt)} className={`py-1.5 rounded-lg border text-xs text-center transition ${weather === opt ? "bg-[#00E5FF]/20 border-[#00E5FF] text-[#00E5FF] font-bold" : "bg-[#182B42] border-[#253D5A] text-slate-400"}`}>
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[10px] uppercase font-mono text-slate-400">Lượng công nhân bám công trường</label>
+                <input type="number" required value={manpower} onChange={e => setManpower(e.target.value)} className="w-full bg-[#182B42] border border-[#253D5A] px-3 py-2 rounded-xl text-xs text-white" />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[10px] uppercase font-mono text-slate-400">Nội dung giám sát tiến độ</label>
+                <textarea required rows={3} placeholder="Ghi nhận xi măng đổ móng..." value={content} onChange={e => setContent(e.target.value)} className="w-full bg-[#182B42] border border-[#253D5A] p-2.5 rounded-xl text-xs text-white resize-none" />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[10px] uppercase font-mono text-slate-400">Ghi nhận Sự cố/An toàn</label>
+                <input type="text" value={incident} onChange={e => setIncident(e.target.value)} className="w-full bg-[#182B42] border border-[#253D5A] px-3 py-2 rounded-xl text-xs text-white" />
+              </div>
+
+              <button type="submit" className="w-full py-3 bg-[#00E5FF] hover:bg-[#00D0EB] text-black font-extrabold uppercase text-xs tracking-wider rounded-xl transition flex items-center justify-center space-x-1">
+                <Icon name="clipboard-check" className="w-4 h-4 text-black" />
+                <span>{activeReport ? "Cập Nhật Sổ Nhật Ký" : "Lập Sổ Ngày Mới"}</span>
+              </button>
+            </form>
+          </div>
+        );
+      }
+
+      // 7. PROMPT LIBRARY (KHOPROMPT AI)
+      function PromptLibrary({ prompts, onAddPrompt, onTogglePinPrompt, onDeletePrompt }) {
+        const [search, setSearch] = useState("");
+        const [activeCat, setActiveCat] = useState("Tất cả");
+        const [showAdd, setShowAdd] = useState(false);
+        const [title, setTitle] = useState("");
+        const [cat, setCat] = useState("Hình ảnh");
+        const [content, setContent] = useState("");
+        const [copiedId, setCopiedId] = useState(null);
+
+        const filtered = prompts.filter(p => {
+          const mS = p.tieu_de.toLowerCase().includes(search.toLowerCase()) || p.noi_dung_prompt.toLowerCase().includes(search.toLowerCase());
+          const mC = activeCat === "Tất cả" || p.loai_prompt === activeCat;
+          return mS && mC;
+        });
+
+        const copyText = (item) => {
+          navigator.clipboard.writeText(item.noi_dung_prompt);
+          setCopiedId(item.id);
+          setTimeout(() => setCopiedId(null), 2000);
+        };
+
+        const submitPrompt = (e) => {
+          e.preventDefault();
+          if (!title.trim() || !content.trim()) return;
+          onAddPrompt({
+            tieu_de: title.trim(),
+            loai_prompt: cat,
+            noi_dung_prompt: content.trim(),
+            is_pinned: false
+          });
+          setTitle(""); setContent(""); setShowAdd(false);
+        };
+
+        return (
+          <div className="space-y-4 animate-fadeIn">
+            {/* upper banner */}
+            <div className="bg-gradient-to-r from-[#172D4D] to-[#122238] border border-[#1E2D4A] p-5 rounded-2xl relative">
+              <span className="text-[9px] font-mono tracking-widest text-[#00E5FF] bg-[#00E5FF]/10 px-2 py-0.5 rounded border border-[#00e5ff30] block w-max uppercase">KIẾN TẠO THIẾT KẾ AI</span>
+              <h2 className="text-base font-extrabold text-white mt-1.5 uppercase">BẢN THƯ VIỆN PROMPT LỆNH AI CO-WORKING</h2>
+              <p className="text-xs text-slate-300 max-w-xl mt-1 leading-relaxed">Bộ công thức prompts tạo ảnh diễn họa phối cảnh 3D ngoại thất, render tòa nhà chọc trời, video timelapse tiến độ và generative code cho kỹ sư VNP.</p>
+            </div>
+
+            <div className="bg-[#122238] border border-[#1E2D4A] p-4.5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative w-48 sm:w-56">
+                  <Icon name="search" className="absolute left-3 top-2.5 w-4.5 h-4.5 text-slate-500" />
+                  <input type="text" placeholder="Tìm nội dung prompts..." value={search} onChange={e => setSearch(e.target.value)} className="w-full bg-[#182B42] border border-[#263D5A] pl-9 pr-3 py-1.5 rounded-xl text-xs text-white focus:outline-none" />
+                </div>
+                <div className="flex gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl">
+                  {["Tất cả", "Hình ảnh", "Video", "Tạo app"].map(c => (
+                    <button key={c} onClick={() => setActiveCat(c)} className={`px-3 py-1 rounded text-xs font-bold transition ${activeCat === c ? "bg-[#00E5FF] text-black" : "text-slate-400 hover:text-white"}`}>{c}</button>
+                  ))}
+                </div>
+              </div>
+              <button onClick={() => setShowAdd(!showAdd)} className="bg-[#00E5FF] hover:bg-[#00b2c7] text-black font-semibold text-xs px-3.5 py-1.5 rounded-xl flex items-center space-x-1">
+                <Icon name="plus" className="w-4 h-4 text-black" />
+                <span>Bổ sung prompt</span>
+              </button>
+            </div>
+
+            {showAdd && (
+              <form onSubmit={submitPrompt} className="p-5 bg-[#162A43] rounded-2xl border border-[#1E2D4A] space-y-3.5 animate-fadeIn text-white">
+                <h4 className="font-bold text-xs text-[#00E5FF] uppercase font-mono tracking-wider">● TẠO MẪU CÂU LỆNH PROMPT CO-WORKING THIẾT KẾ</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-8">
+                    <label className="block text-[10px] uppercase font-mono text-slate-350 mb-1">Mô tả tác vụ / Tiêu đề</label>
+                    <input type="text" required placeholder="Vẽ phối cảnh chung cư xanh" value={title} onChange={e => setTitle(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-3 py-1.5 text-xs text-white" />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="block text-[10px] uppercase font-mono text-slate-350 mb-1">Loài Prompt</label>
+                    <select value={cat} onChange={e => setCat(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-3 py-2 text-xs text-white cursor-pointer focus:outline-none">
+                      <option value="Hình ảnh">Hình ảnh (Midjourney, Stable Diffusion)</option>
+                      <option value="Video">Video (Kling, Runway, Sora)</option>
+                      <option value="Tạo app">Tạo app (Generative code)</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-12">
+                    <label className="block text-[10px] uppercase font-mono text-slate-350 mb-1">Đoạn Prompts mẫu</label>
+                    <textarea required rows={3} placeholder="Close up shot of civil engineer..." value={content} onChange={e => setContent(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] p-3 rounded text-xs text-white font-mono" />
+                  </div>
+                </div>
+                <div className="flex justify-end space-x-2 pt-2 border-t border-slate-800">
+                  <button type="button" onClick={() => setShowAdd(false)} className="px-3.5 py-1.5 bg-slate-800 rounded font-bold text-xs text-slate-300">Hủy</button>
+                  <button type="submit" className="px-4 py-1.5 bg-[#00E5FF] text-black font-extrabold rounded text-xs hover:bg-[#00D0EB]">Cất Kho</button>
+                </div>
+              </form>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {filtered.map(p => {
+                const isCopied = copiedId === p.id;
+                return (
+                  <div key={p.id} className="bg-[#122238] border border-[#1E2D4A] p-4.5 rounded-2xl flex flex-col justify-between space-y-3 relative overflow-hidden">
+                    {p.is_pinned && (
+                      <span className="absolute top-2 right-2 bg-amber-500/10 border border-amber-500/30 text-amber-500 font-mono text-[8px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded">Ghim ưu tiên</span>
+                    )}
+
+                    <div className="space-y-1.5 flex-1">
+                      <span className="text-[9px] font-mono bg-slate-900 px-2 py-0.5 rounded text-slate-400 border border-slate-800">{p.loai_prompt}</span>
+                      <h4 className="font-extrabold text-white text-xs leading-relaxed pt-1">{p.tieu_de}</h4>
+                      <div className="bg-[#0B1522] border border-slate-900 p-2.5 rounded-lg max-h-32 overflow-y-auto font-mono text-[11px] text-slate-300 select-all whitespace-pre-wrap">{p.noi_dung_prompt}</div>
+                    </div>
+
+                    <div className="pt-2 border-t border-[#1E2D4A]/40 flex justify-between items-center bg-[#152741]/20 px-2.5 py-1.5 rounded-lg">
+                      <button onClick={() => { if(confirm("Xóa prompts vĩnh viễn?")) onDeletePrompt(p.id); }} className="text-slate-500 hover:text-rose-400 font-mono text-[10px]">Xóa</button>
+                      <button onClick={() => copyText(p)} className={`px-2.5 py-1 rounded text-[10.5px] font-bold transition flex items-center space-x-1 ${isCopied ? "bg-emerald-950 text-emerald-400" : "bg-[#00E5FF] hover:bg-[#00D0EB] text-black"}`}>
+                        <Icon name={isCopied ? "check" : "copy"} className="w-3.5 h-3.5 mr-1" />
+                        <span>{isCopied ? "Đã chép!" : "Sao chép"}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      }
+
+      // 8. USER MANAGEMENT (THÀNH VIÊN)
+      function UserManagement({ users, onAddUser, onUpdateUserStatus, onUpdateUserRole, onDeleteUser }) {
+        const [search, setSearch] = useState("");
+        const [roleFilter, setRoleFilter] = useState("all");
+        const [showAdd, setShowAdd] = useState(false);
+        const [name, setName] = useState("");
+        const [email, setEmail] = useState("");
+        const [phone, setPhone] = useState("");
+        const [pwd, setPwd] = useState("123456");
+        const [role, setRole] = useState("Kỹ sư giám sát");
+
+        const filtered = users.filter(u => {
+          const matchQuery = u.ho_ten.toLowerCase().includes(search.toLowerCase()) || u.email.toLowerCase().includes(search.toLowerCase()) || u.so_dien_thoai.includes(search);
+          const matchRole = roleFilter === "all" || u.vai_tro === roleFilter;
+          return matchQuery && matchRole;
+        });
+
+        const handleAddUserSubmit = (e) => {
+          e.preventDefault();
+          if (!name.trim()) return;
+          onAddUser({
+            email: email.trim(),
+            mat_khau: pwd,
+            ho_ten: name.trim(),
+            so_dien_thoai: phone.trim(),
+            vai_tro: role,
+            trang_thai: "Đã kích hoạt"
+          });
+          setName(""); setEmail(""); setPhone(""); setPwd("123456"); setShowAdd(false);
+        };
+
+        return (
+          <div className="space-y-4 animate-fadeIn">
+            <div className="bg-[#122238] border border-[#1E2D4A] p-4.5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-2.5 flex-1 max-w-xl">
+                <div className="relative flex-1">
+                  <Icon name="search" className="absolute left-3 top-2.5 w-4.5 h-4.5 text-slate-500" />
+                  <input type="text" placeholder="Tìm thành viên theo họ tên, email, sđt..." value={search} onChange={e => setSearch(e.target.value)} className="w-full bg-[#182B42] border border-[#263D5A] pl-9 pr-3 py-1.5 rounded-xl text-xs text-white" />
+                </div>
+                <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} className="bg-[#182B42] border border-[#263D5A] text-slate-200 text-xs px-2.5 py-1.5 rounded-xl cursor-pointer">
+                  <option value="all">Tất cả vai trò</option>
+                  <option value="Quản trị viên">Quản trị viên</option>
+                  <option value="Chỉ huy trưởng">Chỉ huy trưởng</option>
+                  <option value="Kỹ sư giám sát">Kỹ sư giám sát</option>
+                  <option value="Kỹ sư vật tư">Kỹ sư vật tư</option>
+                </select>
+              </div>
+              <button onClick={() => setShowAdd(!showAdd)} className="bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-xs px-3.5 py-1.5 rounded-xl flex items-center space-x-1">
+                <Icon name="user-plus" className="w-4 h-4 text-black" />
+                <span>Thành viên mới</span>
+              </button>
+            </div>
+
+            {showAdd && (
+              <form onSubmit={handleAddUserSubmit} className="p-5 bg-[#162A43] rounded-2xl border border-[#1E2D4A] grid grid-cols-1 sm:grid-cols-4 gap-3 text-white animate-fadeIn">
+                <div>
+                  <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">Họ tên</label>
+                  <input type="text" required placeholder="Lê Văn C" value={name} onChange={e => setName(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-3 py-1.5 text-xs text-white focus:outline-none" />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">Email</label>
+                  <input type="email" required placeholder="canbo@vnp.vn" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-3 py-1.5 text-xs text-white" />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">SĐT nghiệp vụ</label>
+                  <input type="tel" required placeholder="0931xxxxxx" value={phone} onChange={e => setPhone(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-3 py-1.5 text-xs text-white" />
+                </div>
+                <div className="flex items-end space-x-2">
+                  <div className="flex-1">
+                    <label className="block text-[10px] uppercase font-mono text-slate-300 mb-1">Chuyên môn</label>
+                    <select value={role} onChange={e => setRole(e.target.value)} className="w-full bg-[#1A2E44] border border-[#294263] rounded px-2.5 py-1.5 text-xs text-white">
+                      <option value="Quản trị viên">Quản trị viên</option>
+                      <option value="Chỉ huy trưởng">Chỉ huy trưởng</option>
+                      <option value="Kỹ sư giám sát">Kỹ sư giám sát</option>
+                      <option value="Kỹ sư vật tư">Kỹ sư vật tư</option>
+                    </select>
+                  </div>
+                  <button type="submit" className="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs px-4 py-2 rounded h-[34px]">Lưu</button>
+                </div>
+              </form>
+            )}
+
+            <div className="bg-[#122238] border border-[#1E2D4A] rounded-2xl overflow-hidden shadow-2xl">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[700px]">
+                  <thead>
+                    <tr className="bg-[#0C1523] border-b border-[#1E2D4A] text-slate-400 text-[10.5px] font-mono tracking-wider uppercase">
+                      <th className="p-3 pl-5">Đăng nhập thành viên</th>
+                      <th className="p-3">Email liên hệ</th>
+                      <th className="p-3">SĐT nghiệp vụ</th>
+                      <th className="p-3 col-span-1">Phân quyền</th>
+                      <th className="p-3 text-center">Trạng thái</th>
+                      <th className="p-3 text-right pr-5 font-mono">Quản lý duyệt</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1E2D4A]/50 text-xs text-white">
+                    {filtered.map(user => {
+                      const isLock = user.trang_thai === "Bị khóa";
+                      const isPending = user.trang_thai === "Đang chờ duyệt";
+                      return (
+                        <tr key={user.id} className="hover:bg-slate-900/10">
+                          <td className="p-3 pl-5">
+                            <span className="font-extrabold text-[13px] block">{user.ho_ten}</span>
+                            <span className="text-[9px] font-mono text-slate-500">UID: {user.id}</span>
+                          </td>
+                          <td className="p-3 font-mono text-slate-300">{user.email}</td>
+                          <td className="p-3 font-mono text-slate-300">{user.so_dien_thoai}</td>
+                          <td className="p-3">
+                            <select value={user.vai_tro} onChange={e => onUpdateUserRole(user.id, e.target.value)} className="bg-slate-900 border border-slate-800 text-[10.5px] p-1.5 rounded cursor-pointer leading-tight">
+                              <option value="Quản trị viên">Admin</option>
+                              <option value="Chỉ huy trưởng">Chỉ huy trưởng</option>
+                              <option value="Kỹ sư giám sát">Kỹ sư giám sát</option>
+                              <option value="Kỹ sư vật tư">Kỹ sư vật tư</option>
+                            </select>
+                          </td>
+                          <td className="p-3 text-center font-mono">
+                            {isLock ? (
+                              <span className="px-2 py-0.5 rounded text-[10px] bg-rose-950/70 border border-rose-500/20 text-rose-400">Khóa</span>
+                            ) : isPending ? (
+                              <span className="px-2 py-0.5 rounded text-[10px] bg-amber-950/70 border border-amber-500/20 text-amber-400 animate-pulse">Chờ duyệt</span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-950/70 border border-emerald-500/20 text-emerald-400">Kích hoạt</span>
+                            )}
+                          </td>
+                          <td className="p-3 text-right pr-5">
+                            <div className="inline-flex space-x-1.5">
+                              {isPending && (
+                                <button onClick={() => onUpdateUserStatus(user.id, "Đã kích hoạt")} className="px-2 py-1 bg-emerald-500 text-black hover:bg-emerald-400 font-bold text-[10px] rounded uppercase">Duyệt</button>
+                              )}
+                              <button onClick={() => onUpdateUserStatus(user.id, isLock ? "Đã kích hoạt" : "Bị khóa")} disabled={user.email === "vnpphat2710@gmail.com"} className="p-1 px-2 text-[10.5px] rounded bg-slate-800 border border-slate-700 hover:border-[#00E5FF] text-slate-300 transition uppercase disabled:opacity-40">
+                                {isLock ? "Mở khóa vnp" : "Vô hiệu"}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // ==========================================
+      // MAIN MASTER COMPONENT
+      // ==========================================
+      function App() {
+        const [users, setUsers] = useState(() => {
+          const rec = safeStorage.getItem("vnp_users_html");
+          return rec ? JSON.parse(rec) : INITIAL_NGUOI_DUNG;
+        });
+
+        const [currentUser, setCurrentUser] = useState(() => {
+          const rec = safeStorage.getItem("vnp_current_user_html");
+          return rec ? JSON.parse(rec) : null;
+        });
+
+        const [projects, setProjects] = useState(() => {
+          const rec = safeStorage.getItem("vnp_projects_html");
+          return rec ? JSON.parse(rec) : INITIAL_CONG_TRINH;
+        });
+
+        const [items, setItems] = useState(() => {
+          const rec = safeStorage.getItem("vnp_items_html");
+          return rec ? JSON.parse(rec) : INITIAL_HANG_MUC;
+        });
+
+        const [materials, setMaterials] = useState(() => {
+          const rec = safeStorage.getItem("vnp_materials_html");
+          return rec ? JSON.parse(rec) : INITIAL_VAT_TU;
+        });
+
+        const [reports, setReports] = useState(() => {
+          const rec = safeStorage.getItem("vnp_reports_html");
+          return rec ? JSON.parse(rec) : INITIAL_BAO_CAO;
+        });
+
+        const [prompts, setPrompts] = useState(() => {
+          const rec = safeStorage.getItem("vnp_prompts_html");
+          return rec ? JSON.parse(rec) : INITIAL_PROMPT;
+        });
+
+        const [selectedProjectId, setSelectedProjectId] = useState("ct-1");
+        const [activeTab, setActiveTab] = useState("construction");
+        const [clock, setClock] = useState(new Date());
+
+        // Synchronization
+        useEffect(() => { safeStorage.setItem("vnp_users_html", JSON.stringify(users)); }, [users]);
+        useEffect(() => {
+          if (currentUser) {
+            safeStorage.setItem("vnp_current_user_html", JSON.stringify(currentUser));
+          } else {
+            safeStorage.removeItem("vnp_current_user_html");
+          }
+        }, [currentUser]);
+        useEffect(() => { safeStorage.setItem("vnp_projects_html", JSON.stringify(projects)); }, [projects]);
+        useEffect(() => { safeStorage.setItem("vnp_items_html", JSON.stringify(items)); }, [items]);
+        useEffect(() => { safeStorage.setItem("vnp_materials_html", JSON.stringify(materials)); }, [materials]);
+        useEffect(() => { safeStorage.setItem("vnp_reports_html", JSON.stringify(reports)); }, [reports]);
+        useEffect(() => { safeStorage.setItem("vnp_prompts_html", JSON.stringify(prompts)); }, [prompts]);
+
+        // Live clock timer tick
+        useEffect(() => {
+          const timer = setInterval(() => setClock(new Date()), 1000);
+          return () => clearInterval(timer);
+        }, []);
+
+        const onAddProject = (name) => {
+          const fresh = { id: `ct-${Date.now()}`, ten_cong_trinh: name };
+          setProjects(p => [...p, fresh]); setSelectedProjectId(fresh.id);
+        };
+
+        const onAddHangMuc = (o) => {
+          const fresh = { id: `hm-${Date.now()}`, ...o };
+          setItems(p => [...p, fresh]);
+        };
+
+        const onEditHangMuc = (item) => {
+          setItems(p => p.map(i => i.id === item.id ? item : i));
+        };
+
+        const onDeleteHangMuc = (id) => {
+          setItems(p => p.filter(i => i.id !== id));
+        };
+
+        const onAddMaterial = (o) => {
+          const fresh = { id: `vt-${Date.now()}`, ...o, so_luong_ton: o.so_luong_nhap };
+          setMaterials(p => [...p, fresh]);
+        };
+
+        const onEditMaterial = (m) => {
+          setMaterials(p => p.map(i => i.id === m.id ? m : i));
+        };
+
+        const onDeleteMaterial = (id) => {
+          setMaterials(p => p.filter(i => i.id !== id));
+        };
+
+        const onAddReport = (o) => {
+          const fresh = { id: `bc-${Date.now()}`, ...o };
+          setReports(p => [...p, fresh]);
+        };
+
+        const onEditReport = (r) => {
+          setReports(p => p.map(i => i.id === r.id ? r : i));
+        };
+
+        const onDeleteReport = (id) => {
+          setReports(p => p.filter(i => i.id !== id));
+        };
+
+        const onAddPrompt = (o) => {
+          const fresh = { id: `pr-${Date.now()}`, ...o };
+          setPrompts(p => [...p, fresh]);
+        };
+
+        const onDeletePrompt = (id) => {
+          setPrompts(p => p.filter(i => i.id !== id));
+        };
+
+        const onAddUser = (user) => {
+          const fresh = { id: `usr-${Date.now()}`, ...user, ngay_dang_ky: new Date().toISOString().substring(0, 10) };
+          setUsers(p => [...p, fresh]);
+        };
+
+        const onUpdateUserStatus = (id, status) => {
+          setUsers(p => p.map(u => u.id === id ? { ...u, trang_thai: status } : u));
+        };
+
+        const onUpdateUserRole = (id, role) => {
+          setUsers(p => p.map(u => u.id === id ? { ...u, vai_tro: role } : u));
+        };
+
+        if (!currentUser) {
+          return (
+            <AuthPortal 
+              users={users} 
+              onRegister={onAddUser} 
+              onLoginSuccess={(u) => { setCurrentUser(u); setActiveTab("construction"); }} 
+            />
+          );
+        }
+
+        const projectTitle = projects.find(p => p.id === selectedProjectId)?.ten_cong_trinh || "Vui lòng chọn công trình";
+
+        return (
+          <div className="flex min-h-screen">
+            <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} currentUser={currentUser} onLogout={() => setCurrentUser(null)} />
+            <main className="flex-1 ml-72 p-6 space-y-6">
+              
+              {/* Universal Header with responsive layout */}
+              <header className="flex flex-col md:flex-row justify-between items-start md:items-center pb-5 border-b border-[#1E2D4A] gap-4">
+                <div>
+                  <div className="flex items-center space-x-1 text-xs font-mono text-[#00E5FF] font-semibold uppercase">
+                    <span>Hệ Thống VNP CORE</span>
+                    <Icon name="chevron-right" className="w-3 h-3 text-slate-500" />
+                    <span>{projectTitle}</span>
+                  </div>
+                  <h1 className="text-xl font-extrabold text-white tracking-wide mt-1 uppercase">BÀN ĐIỀU KHIỂN QUẢN TRỊ TRUNG ƯƠNG</h1>
+                </div>
+
+                <div className="flex items-center space-x-3 bg-slate-900 border border-[#1E2D4A] px-4 py-2 rounded-xl text-xs font-mono font-bold select-none text-right">
+                  <Icon name="clock" className="w-4 h-4 text-[#00E5FF]" />
+                  <span className="text-[#00E5FF]">{clock.toLocaleTimeString("vi-VN")}</span>
+                  <span className="text-slate-400 pl-1.5">{clock.toLocaleDateString("vi-VN")}</span>
+                </div>
+              </header>
+
+              {/* Central Component tab routers */}
+              <section className="animate-fadeIn min-h-[480px]">
+                {activeTab === "construction" && (
+                  <ConstructionManager 
+                    projects={projects} 
+                    items={items} 
+                    selectedProjectId={selectedProjectId} 
+                    setSelectedProjectId={setSelectedProjectId} 
+                    onAddProject={onAddProject} 
+                    onAddHangMuc={onAddHangMuc} 
+                    onEditHangMuc={onEditHangMuc} 
+                    onDeleteHangMuc={onDeleteHangMuc} 
+                  />
+                )}
+                {activeTab === "gantt" && (
+                  <GanttChart 
+                    items={items} 
+                    selectedProjectId={selectedProjectId} 
+                    onEditHangMuc={onEditHangMuc} 
+                  />
+                )}
+                {activeTab === "materials" && (
+                  <MaterialsManager 
+                    materials={materials} 
+                    selectedProjectId={selectedProjectId} 
+                    onAddMaterial={onAddMaterial} 
+                    onEditMaterial={onEditMaterial} 
+                    onDeleteMaterial={onDeleteMaterial} 
+                  />
+                )}
+                {activeTab === "reports" && (
+                  <DailyLogs 
+                    reports={reports} 
+                    selectedProjectId={selectedProjectId} 
+                    onAddReport={onAddReport} 
+                    onEditReport={onEditReport} 
+                    onDeleteReport={onDeleteReport} 
+                  />
+                )}
+                {activeTab === "prompts" && (
+                  <PromptLibrary 
+                    prompts={prompts} 
+                    onAddPrompt={onAddPrompt} 
+                    onDeletePrompt={onDeletePrompt} 
+                  />
+                )}
+                {activeTab === "users" && (
+                  <UserManagement 
+                    users={users} 
+                    onAddUser={onAddUser} 
+                    onUpdateUserStatus={onUpdateUserStatus} 
+                    onUpdateUserRole={onUpdateUserRole} 
+                  />
+                )}
+              </section>
+
+              <footer className="pt-6 border-t border-[#1E2D4A]/40 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 font-mono gap-3">
+                <p>Hệ thống giám sát xây dựng toàn phần &copy; 2026. Phục vụ bởi <strong>VNP Corp.</strong></p>
+                <div className="flex space-x-2 text-[10px]">
+                  <span className="px-2 py-0.5 rounded bg-slate-900 text-[#00E5FF]">Client Platform v2.4</span>
+                  <span className="px-2 py-0.5 rounded bg-slate-900 text-emerald-400">Offline Sync</span>
+                </div>
+              </footer>
+
+            </main>
+          </div>
+        );
+      }
+
+      // Render standard entry point
+      const r = ReactDOM.createRoot(document.getElementById("root"));
+      r.render(<App />);
+    </script>
+  </body>
+</html>

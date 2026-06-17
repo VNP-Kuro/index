@@ -1,0 +1,6 @@
+{
+  "name": "QuanlythicongVNP",
+  "description": "Hệ thống quản lý thi công công trình, tiến độ Gantt, vật tư, báo cáo ngày và kho lưu trữ prompt AI công nghệ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
